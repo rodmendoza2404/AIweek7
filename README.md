@@ -2,32 +2,80 @@
 
 ## Project Summary
 
-In this project you will build and explain a small music recommender system.
+This project is a CLI-first music recommender that scores each song in a CSV catalog against a user taste profile, then ranks songs from best to worst match. The system is intentionally transparent: each recommendation includes both a numeric score and plain-language reasons.
 
-Your goal is to:
+In real streaming systems, recommendations usually combine two major strategies.
 
-- Represent songs and a user "taste profile" as data
-- Design a scoring rule that turns that data into recommendations
-- Evaluate what your system gets right and wrong
-- Reflect on how this mirrors real world AI recommenders
+- Collaborative filtering: uses behavior from many users (likes, skips, playlists, replays) to predict what similar listeners might like.
+- Content-based filtering: uses item attributes (genre, mood, energy, tempo, valence, danceability, acousticness) to match songs directly to a specific user profile.
 
-Replace this paragraph with your own summary of what your version does.
+This simulation prioritizes content-based logic so every recommendation is explainable from song features.
 
 ---
 
 ## How The System Works
 
-Explain your design in plain language.
+### Features used
 
-Some prompts to answer:
+Song features used by this simulation:
 
-- What features does each `Song` use in your system
-  - For example: genre, mood, energy, tempo
-- What information does your `UserProfile` store
-- How does your `Recommender` compute a score for each song
-- How do you choose which songs to recommend
+- genre
+- mood
+- energy
+- tempo_bpm
+- valence
+- danceability
+- acousticness
 
-You can include a simple diagram or bullet list if helpful.
+User profile features used:
+
+- genre preference
+- mood preference
+- target energy
+- optional target tempo
+- optional target valence
+- optional target danceability
+- optional target acousticness
+
+### Algorithm Recipe
+
+For each song:
+
+1. Genre match gives +2.0 points.
+2. Mood match gives +1.0 points.
+3. Energy closeness gives up to +2.0 points based on distance from the target.
+4. Optional closeness bonuses are added for valence (+1.2 max), danceability (+1.0 max), acousticness (+0.8 max), and tempo (+0.6 max).
+
+Scoring rule for numerical closeness:
+
+$$
+	ext{closeness points} = w \cdot (1 - |x_{song} - x_{target}|)
+$$
+
+Where $w$ is the feature weight. This rewards songs that are closer to the user target, instead of simply rewarding higher values.
+
+Ranking rule:
+
+- Score all songs individually.
+- Sort the full list by score descending.
+- Return top $k$ songs.
+
+Why both are needed:
+
+- Scoring rule decides how good one song is.
+- Ranking rule decides which songs win when all songs compete.
+
+### Data Flow
+
+```mermaid
+flowchart LR
+    A[Load songs.csv] --> B[Read user profile]
+    B --> C[Loop through each song]
+    C --> D[Compute score by weighted matches and closeness]
+    D --> E[Store song score and reasons]
+    E --> F[Sort all songs by score descending]
+    F --> G[Return top K recommendations]
+```
 
 ---
 
@@ -37,12 +85,13 @@ You can include a simple diagram or bullet list if helpful.
 
 1. Create a virtual environment (optional but recommended):
 
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate      # Mac or Linux
-   .venv\Scripts\activate         # Windows
+```bash
+python -m venv .venv
+source .venv/bin/activate      # Mac or Linux
+.venv\Scripts\activate         # Windows
+```
 
-2. Install dependencies
+2. Install dependencies:
 
 ```bash
 pip install -r requirements.txt
@@ -56,156 +105,59 @@ python -m src.main
 
 ### Running Tests
 
-Run the starter tests with:
-
 ```bash
 pytest
 ```
 
-You can add more tests in `tests/test_recommender.py`.
+---
+
+## Dataset Notes
+
+- Starter dataset had 10 songs.
+- Expanded dataset now has 18 songs.
+- Added genres/moods include rnb, metal, country, k-pop, classical, afrobeats, house, meditative, and nostalgic.
 
 ---
 
 ## Experiments You Tried
 
-Use this section to document the experiments you ran. For example:
+Profiles tested:
 
-- What happened when you changed the weight on genre from 2.0 to 0.5
-- What happened when you added tempo or valence to the score
-- How did your system behave for different types of users
+- High-Energy Pop
+- Chill Lofi
+- Deep Intense Rock
+- Edge Case: Happy + Very Sad Energy Conflict
+
+Observed behavior:
+
+- Chill Lofi profile strongly favored acoustic, low-energy lofi tracks.
+- Rock profile correctly pushed high-energy intense tracks to the top.
+- The edge case profile showed a useful failure mode: high energy and low valence can produce recommendations that are energetic but emotionally mismatched.
+
+Small data experiment performed:
+
+- Added tempo, valence, danceability, and acousticness into scoring.
+- Result: rankings became more nuanced than genre/mood-only scoring, especially for close genre competitors.
+
+Sample terminal output is generated by `python -m src.main`. Add screenshots of your terminal output in this section for submission requirements.
 
 ---
 
 ## Limitations and Risks
 
-Summarize some limitations of your recommender.
-
-Examples:
-
-- It only works on a tiny catalog
-- It does not understand lyrics or language
-- It might over favor one genre or mood
-
-You will go deeper on this in your model card.
+- Small catalog size limits variety and can create repeated top songs.
+- Fixed manual weights can over-prioritize genre and energy.
+- No collaborative filtering, so the model cannot learn from other listeners.
+- No long-term personalization, session context, or feedback loop.
+- Limited metadata means lyrics, language, artist context, and novelty are ignored.
 
 ---
 
 ## Reflection
 
-Read and complete `model_card.md`:
+Building this made the trade-off between simplicity and realism very clear. A transparent weighted score is easy to debug and explain, but it misses social/context signals that make real systems feel more personal. It also showed how even small weight choices can shift outcomes dramatically and create subtle bias toward overrepresented patterns.
 
-[**Model Card**](model_card.md)
+AI tools helped accelerate implementation and brainstorming of edge profiles, but score formulas and outputs still required manual review. The most important engineering step was validating whether results felt musically reasonable, not just syntactically correct.
 
-Write 1 to 2 paragraphs here about what you learned:
-
-- about how recommenders turn data into predictions
-- about where bias or unfairness could show up in systems like this
-
-
----
-
-## 7. `model_card_template.md`
-
-Combines reflection and model card framing from the Module 3 guidance. :contentReference[oaicite:2]{index=2}  
-
-```markdown
-# 🎧 Model Card - Music Recommender Simulation
-
-## 1. Model Name
-
-Give your recommender a name, for example:
-
-> VibeFinder 1.0
-
----
-
-## 2. Intended Use
-
-- What is this system trying to do
-- Who is it for
-
-Example:
-
-> This model suggests 3 to 5 songs from a small catalog based on a user's preferred genre, mood, and energy level. It is for classroom exploration only, not for real users.
-
----
-
-## 3. How It Works (Short Explanation)
-
-Describe your scoring logic in plain language.
-
-- What features of each song does it consider
-- What information about the user does it use
-- How does it turn those into a number
-
-Try to avoid code in this section, treat it like an explanation to a non programmer.
-
----
-
-## 4. Data
-
-Describe your dataset.
-
-- How many songs are in `data/songs.csv`
-- Did you add or remove any songs
-- What kinds of genres or moods are represented
-- Whose taste does this data mostly reflect
-
----
-
-## 5. Strengths
-
-Where does your recommender work well
-
-You can think about:
-- Situations where the top results "felt right"
-- Particular user profiles it served well
-- Simplicity or transparency benefits
-
----
-
-## 6. Limitations and Bias
-
-Where does your recommender struggle
-
-Some prompts:
-- Does it ignore some genres or moods
-- Does it treat all users as if they have the same taste shape
-- Is it biased toward high energy or one genre by default
-- How could this be unfair if used in a real product
-
----
-
-## 7. Evaluation
-
-How did you check your system
-
-Examples:
-- You tried multiple user profiles and wrote down whether the results matched your expectations
-- You compared your simulation to what a real app like Spotify or YouTube tends to recommend
-- You wrote tests for your scoring logic
-
-You do not need a numeric metric, but if you used one, explain what it measures.
-
----
-
-## 8. Future Work
-
-If you had more time, how would you improve this recommender
-
-Examples:
-
-- Add support for multiple users and "group vibe" recommendations
-- Balance diversity of songs instead of always picking the closest match
-- Use more features, like tempo ranges or lyric themes
-
----
-
-## 9. Personal Reflection
-
-A few sentences about what you learned:
-
-- What surprised you about how your system behaved
-- How did building this change how you think about real music recommenders
-- Where do you think human judgment still matters, even if the model seems "smart"
+See full write-up in [model_card.md](model_card.md) and profile comparisons in [reflection.md](reflection.md).
 
